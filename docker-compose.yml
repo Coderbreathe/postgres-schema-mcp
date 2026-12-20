@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres-schema-mcp-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-readonly_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-readonly_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-readonly_user} -d ${POSTGRES_DB:-app_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mcp-server:
+    build: .
+    container_name: postgres-schema-mcp-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-readonly_user}:${POSTGRES_PASSWORD:-readonly_pass}@postgres:5432/${POSTGRES_DB:-app_db}
+      TARGET_DATABASE_URL: ${TARGET_DATABASE_URL:-}
+      QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS:-5000}
+    stdin_open: true
+    tty: true
+
+volumes:
+  pgdata:
